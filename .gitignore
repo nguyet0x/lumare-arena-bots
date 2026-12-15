@@ -1,0 +1,6 @@
+# official battle.training SDK, fetched locally (see README "Run it locally")
+tools/
+
+# local scratch
+*.log
+node_modules/
