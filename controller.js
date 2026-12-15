@@ -39,7 +39,7 @@
 
 const FP = 65536;
 const FULL = 4096;
-const DRAFT = ["mbt", "mbt", "scout", "scout"];
+const DRAFT = ["mbt", "mbt", "missile"];
 
 let R = null;          // rules
 let M = null;          // map
