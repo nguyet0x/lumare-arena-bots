@@ -1,4 +1,20 @@
-// Terrain-aware Season 3 controller for battle.training (Armor) — v2 candidate.
+// Terrain-aware Season 3 controller for battle.training (Armor) — v4 candidate.
+//
+// v4 fix, from two ranked city sets vs bastion lost 0-2 with score exactly
+// 0 (m_a1aab792bf17, m_adf3ce5cba8f; see ANALYSIS-v4-blocked.md): the
+// Dijkstra distance fields were stored in a Float32Array, and the stale-
+// heap-entry check `c > field[i]` compared the double cost pushed on the
+// heap against the float32-rounded value stored in the field. Whenever
+// rounding went down (city tile costs like 0.625 + 0.85*walls are not
+// float32-exact), the node was treated as stale and never expanded, so
+// the centre field covered only ~490 of 6,142 reachable tiles — the plaza
+// and little else. Every hull outside that pocket got field=Infinity,
+// fieldGoal fell back to steering straight at the anchor, and the squad
+// wedged against building walls for the whole game (blocked 2,285-4,585
+// per set, score 0). Fixes: Float64Array fields + epsilon stale check,
+// a nearest-finite-tile fallback instead of steering at the anchor when
+// the field has a hole, and stuck detection with a perpendicular detour
+// as a safety net. Draft/tactics unchanged from v3 (2 MBT + missile).
 //
 // v2 changes, from the first ranked set vs amber-circuit (lost 0-2,
 // hill_locked both games; see ANALYSIS-v2.md): we out-damaged and out-killed
@@ -85,7 +101,10 @@ function segmentPassable(ax, ay, bx, by) {
 
 // --- Dijkstra distance field over the passability map (4-connected) -------
 function distanceField(sources) {
-  const field = new Float32Array(W * H).fill(Infinity);
+  // Float64, not Float32: see the v4 note at the top. Float32 rounding
+  // silently pruned Dijkstra expansion and left most of a city map with
+  // field=Infinity.
+  const field = new Float64Array(W * H).fill(Infinity);
   const heap = []; // [cost, index] binary heap
   const push = (c, i) => {
     heap.push([c, i]);
@@ -119,7 +138,7 @@ function distanceField(sources) {
   }
   while (heap.length) {
     const [c, i] = pop();
-    if (c > field[i]) continue;
+    if (c > field[i] + 1e-9) continue; // stale heap entry (epsilon: v4)
     const x = i % W, y = (i / W) | 0;
     const h0 = M.heights[i];
     const nb = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
@@ -238,13 +257,37 @@ function buildMap(h) {
 // it. A radius-lookahead gradient gets stuck behind city blocks; the
 // tile-by-tile descent cannot, because Dijkstra guarantees a downhill
 // neighbour on every passable tile outside the source.
+// v4 safety net: if the unit stands on a tile the field never reached
+// (Infinity), do NOT steer straight at the anchor — that is exactly how
+// the squad wedged on city walls for two whole sets. Head for the nearest
+// tile the field did reach, spiralling outward, preferring one we can
+// drive to in a straight enterable line.
+function nearestFiniteTile(field, u) {
+  const [tx, ty] = tileOf(u.x, u.y);
+  let fallback = null;
+  for (let r = 1; r <= 24; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const nx = tx + dx, ny = ty + dy;
+        if (!tilePassable(nx, ny) || !isFinite(field[ny * W + nx])) continue;
+        const c = tileCentre([nx, ny]);
+        if (segmentPassable(u.x, u.y, c[0], c[1])) return c;
+        if (!fallback) fallback = c;
+      }
+    }
+    if (fallback && r >= 6) return fallback;
+  }
+  return fallback;
+}
+
 function fieldGoal(field, u, anchor) {
   if (dist(u.x, u.y, anchor[0], anchor[1]) < FP * 5
       && segmentPassable(u.x, u.y, anchor[0], anchor[1])) return anchor;
   if (M.family !== 'city') {
     // Open maps: a radius-3 gradient lookahead drives smoother lines.
     const [tx, ty] = tileOf(u.x, u.y);
-    if (!isFinite(field[ty * W + tx])) return anchor;
+    if (!isFinite(field[ty * W + tx])) return nearestFiniteTile(field, u) || anchor;
     let best = null, bestScore = Infinity;
     for (let dy = -3; dy <= 3; dy++) {
       for (let dx = -3; dx <= 3; dx++) {
@@ -263,7 +306,7 @@ function fieldGoal(field, u, anchor) {
     return best || anchor;
   }
   let [tx, ty] = tileOf(u.x, u.y);
-  if (!isFinite(field[ty * W + tx])) return anchor;
+  if (!isFinite(field[ty * W + tx])) return nearestFiniteTile(field, u) || anchor;
   const path = [];
   for (let step = 0; step < 16; step++) {
     const here = field[ty * W + tx];
@@ -530,7 +573,7 @@ globalThis.controller = {
       const gun = spec.gun;
       const order = { id: u.id };
       let st = unitState.get(u.id);
-      if (!st) { st = { goal: null, goalTick: -99, blockedUntil: 0, smokeTick: -999, mineTick: -999 }; unitState.set(u.id, st); }
+      if (!st) { st = { goal: null, goalTick: -99, blockedUntil: 0, smokeTick: -999, mineTick: -999, progPos: null, progTick: 0, unstickUntil: 0, unstickGoal: null }; unitState.set(u.id, st); }
       if (u.blocked) st.blockedUntil = o.tick + (M.family === 'city' ? 6 : 14);
 
       const hpFrac = u.hp / u.maxHp;
@@ -631,6 +674,42 @@ globalThis.controller = {
       if (u.kind === "artillery" && nearestGround && nearestGroundD < gun.minRange * 1.4) {
         goal = [u.x + (u.x - nearestGround.x) * 1.5, u.y + (u.y - nearestGround.y) * 1.5];
         wantStop = false;
+      }
+
+      // v4 stuck detection (safety net): a hull that wants to move, is far
+      // from its goal, and has not displaced 0.6 tiles in 100 ticks is
+      // wedged (wall, corner, traffic). Detour perpendicular to the goal
+      // direction for ~55 ticks towards whichever side is enterable, then
+      // replan. The bastion sets had hulls oscillating against one wall
+      // for 4,000+ ticks with no such escape.
+      if (u.kind !== "drone" && o.canMove && goal && !wantStop && !incoming) {
+        if (!st.progPos || dist(u.x, u.y, st.progPos[0], st.progPos[1]) > FP * 0.6) {
+          st.progPos = [u.x, u.y]; st.progTick = o.tick;
+        } else if (o.tick - st.progTick > 100
+            && dist(u.x, u.y, goal[0], goal[1]) > FP * 3
+            && o.tick >= st.unstickUntil) {
+          const base = Math.atan2(goal[1] - u.y, goal[0] - u.x);
+          let detour = null;
+          for (const sgn of [1, -1]) {
+            const a = base + sgn * Math.PI / 2;
+            const px = u.x + Math.cos(a) * FP * 5, py = u.y + Math.sin(a) * FP * 5;
+            if (pointPassable(px, py) && segmentPassable(u.x, u.y, px, py)) {
+              detour = [px, py]; break;
+            }
+          }
+          if (!detour) { // both sides walled: back out the way we came
+            detour = [u.x - Math.cos(base) * FP * 5, u.y - Math.sin(base) * FP * 5];
+          }
+          st.unstickGoal = detour;
+          st.unstickUntil = o.tick + 55;
+          st.goal = null; // force waypoint replan after the detour
+          st.progPos = [u.x, u.y]; st.progTick = o.tick;
+        }
+        if (o.tick < st.unstickUntil && st.unstickGoal) {
+          goal = st.unstickGoal; goalField = null;
+        }
+      } else {
+        st.progPos = [u.x, u.y]; st.progTick = o.tick;
       }
 
       if (o.canMove && goal) {
