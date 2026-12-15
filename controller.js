@@ -1,7 +1,7 @@
 // Terrain-aware Season 3 controller for battle.training (Armor) — v4 candidate.
 //
 // v4 fix, from two ranked city sets vs bastion lost 0-2 with score exactly
-// 0 (m_a1aab792bf17, m_adf3ce5cba8f; see ANALYSIS-v4-blocked.md): the
+// 0 (m_a1aab792bf17, m_adf3ce5cba8f; see ANALYSIS.md): the
 // Dijkstra distance fields were stored in a Float32Array, and the stale-
 // heap-entry check `c > field[i]` compared the double cost pushed on the
 // heap against the float32-rounded value stored in the field. Whenever
@@ -17,7 +17,7 @@
 // as a safety net. Draft/tactics unchanged from v3 (2 MBT + missile).
 //
 // v2 changes, from the first ranked set vs amber-circuit (lost 0-2,
-// hill_locked both games; see ANALYSIS-v2.md): we out-damaged and out-killed
+// hill_locked both games; see ANALYSIS.md): we out-damaged and out-killed
 // the opponent but lost the objective clock. Their two APCs (captureWeight
 // 2) scored 8/tick on the centre and 4/tick on a flank while our MBTs
 // stopped outside the circle to shoot, our scouts died before the centre
@@ -505,7 +505,7 @@ function anchorFor(u, objIdx, o) {
       // centreOpensAt (500) — cost 7.5 points locally (68.8% vs 76.3%,
       // seeds10 house set); own-side anchors (71.3%) and earlier scout
       // kiting (73.8%) also regressed. Early scout presence on the centre
-      // is worth more than scout survival. See ANALYSIS-v2.md.
+      // is worth more than scout survival. See ANALYSIS.md.
       return idx === 0 ? a.far : a.left;
     case "drone": return a.centre;
     default: return a.own;

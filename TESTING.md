@@ -135,7 +135,7 @@ node tools/local-test.mjs controller.js --rules s3 --seeds 5 --vs brawler,holder
   Draft/tactics unchanged from v3. Local results: `--seeds 20`
   **152-8-0 (95.0%)**, city `--seeds 10` **80-0-0 (100%)**, nature 91.3%,
   bridge 93.8%; on the two live city seeds vs a bastion-style draft,
-  8/8 wins. Full write-up: [`ANALYSIS-v4-blocked.md`](ANALYSIS-v4-blocked.md).
+  8/8 wins. Full write-up: [`ANALYSIS.md`](ANALYSIS.md).
 
 ## Honest caveats (v4)
 

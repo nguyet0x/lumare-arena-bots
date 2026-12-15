@@ -80,7 +80,7 @@ stale-heap check discard valid frontier nodes, truncating the field to
 at the objective through buildings and wedged for whole games. v4 stores
 the fields in `Float64Array`, adds a nearest-finite-tile fallback and
 stuck detection; city went to 80-0 locally. Full analysis in
-[`ANALYSIS-v4-blocked.md`](ANALYSIS-v4-blocked.md), commands and iteration
+[`ANALYSIS.md`](ANALYSIS.md), commands and iteration
 history in [`TESTING.md`](TESTING.md). Local house-bot results are not a
 ladder rating and say nothing about how the bot does against other entrants.
 
