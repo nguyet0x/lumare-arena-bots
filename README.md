@@ -15,7 +15,7 @@ account, one per theater:
 
 | Bot | Theater | Code | Local test result |
 | --- | --- | --- | --- |
-| [thanh-nguyet](https://battle.training/bots/thanh-nguyet) | Armor | `controller.js` | 117-43 over 160 games vs house bots (73.1%) |
+| [thanh-nguyet](https://battle.training/bots/thanh-nguyet) | Armor | `controller.js` (v4) | 152-8 over 160 games vs house bots (95.0%), city 80-0 |
 | [thanh-nguyet-air](https://battle.training/bots/thanh-nguyet-air) | Air | `air/controller.js` | 63-33 over 96 games vs house squads |
 | [thanh-nguyet-space](https://battle.training/bots/thanh-nguyet-space) | Space | `space/controller.js` | Undefeated in local tests, ~9,500-10,600 kg alloy/game |
 
@@ -57,24 +57,31 @@ ammunition, and drones that cannot capture.
   dodging from `obs.incoming`, low-HP and out-of-ammo retreat to spawn for
   resupply, and range-band kiting for fragile hulls.
 
-Draft: two MBTs + two scouts on every family. In local testing this
-out-fought APC-, engineer- and missile-based drafts (see `TESTING.md`),
-because the centre fight is decided by focused direct fire. The code still
+Draft (v4): two MBTs + one missile carrier on every family. Earlier
+versions drafted two MBTs + two scouts; the missile draft tied on overall
+local win rate and was better on city (see `TESTING.md`). The code still
 handles every other unit kind.
 
 ## Local results (Season 3, house bots, both sides)
 
 | Test | Games | W-L-D | Win rate |
 | --- | ---: | --- | ---: |
-| Overall, `--seeds 20` | 160 | 117-43-0 | 73.1% |
-| Nature, `--seeds 10` | 80 | 72-8-0 | 90.0% |
-| Bridge, `--seeds 10` | 80 | 64-16-0 | 80.0% |
-| City, `--seeds 10` | 80 | 33-47-0 | 41.3% |
+| Overall, `--seeds 20` | 160 | 152-8-0 | 95.0% |
+| Nature, `--seeds 10` | 80 | 73-7-0 | 91.3% |
+| Bridge, `--seeds 10` | 80 | 75-5-0 | 93.8% |
+| City, `--seeds 10` | 80 | 80-0-0 | 100% |
 | Official starter, overall `--seeds 10` | 80 | 29-51-0 | 36.3% |
 
-City is the weak family: it beats the starter there (25.0%) but still loses
-to `brawler` and `holder`. Full commands, iteration history and honest
-caveats are in [`TESTING.md`](TESTING.md). Local house-bot results are not a
+City was the weak family in v1-v3 (41.3% → 56.3%) until two ranked city
+sets scored exactly 0 and exposed the root cause: the Dijkstra distance
+fields were stored in a `Float32Array`, and float32 rounding made the
+stale-heap check discard valid frontier nodes, truncating the field to
+~500 of ~6,100 reachable tiles. Hulls outside that pocket steered straight
+at the objective through buildings and wedged for whole games. v4 stores
+the fields in `Float64Array`, adds a nearest-finite-tile fallback and
+stuck detection; city went to 80-0 locally. Full analysis in
+[`ANALYSIS-v4-blocked.md`](ANALYSIS-v4-blocked.md), commands and iteration
+history in [`TESTING.md`](TESTING.md). Local house-bot results are not a
 ladder rating and say nothing about how the bot does against other entrants.
 
 ## Run it locally

@@ -2,9 +2,9 @@
 
 All tests run locally with the official battle.training simulator/harness
 downloaded 2026-12-15 from `https://api.battle.training/sdk/arena-sim.mjs`
-and `https://api.battle.training/sdk/local-test.mjs` (vendored in `tools/`).
-No account was created, nothing was uploaded or published, and no ranked
-games were played for these numbers.
+and `https://api.battle.training/sdk/local-test.mjs`. The numbers below are
+local simulator results; ranked sets on the ladder are reported separately
+on the bot page.
 
 Harness notes:
 
@@ -112,3 +112,35 @@ node tools/local-test.mjs controller.js --rules s3 --seeds 5 --vs brawler,holder
   close-range brawlers is the main leak.
 - Seeds are the harness's fixed seed sequence, not a held-out set; the
   `--seeds 20` run is the least overfit number reported.
+
+## v2-v4: ranked-set-driven iterations (2026-12-16)
+
+- **v2 — contest-first hill control.** First ranked set vs `amber-circuit`
+  lost 0-2 on the objective clock despite out-damaging the opponent: their
+  APCs (capture weight 2) scored uncontested while our MBTs stopped outside
+  the circle to shoot. v2 never stops to shoot outside an enemy-held point,
+  sends a responder to contest enemy-held flanks, and prioritises
+  capture-weight-2 hulls. Local `--seeds 20`: **119-41 (74.4%)**, head-to-head
+  vs v1 19-13-8.
+- **v3 — draft change to 2 MBT + missile.** Tied v2 overall locally
+  (74.4% at `--seeds 20`), better on city (56.3% vs 48.8%), beat v2
+  head-to-head 27-13. A proposed APC+engineer draft was tested and rejected.
+- **v4 — Float32 distance-field bug fix.** Two ranked city sets vs
+  `bastion` scored exactly 0. Root cause: Dijkstra fields stored in
+  `Float32Array`; float32 rounding made `c > field[i]` discard valid heap
+  entries, truncating the centre field to ~490 of 6,142 reachable tiles, so
+  most hulls steered straight at the anchor through buildings and wedged
+  all game. Fix: `Float64Array` fields + epsilon stale check,
+  nearest-finite-tile fallback, stuck detection with perpendicular detour.
+  Draft/tactics unchanged from v3. Local results: `--seeds 20`
+  **152-8-0 (95.0%)**, city `--seeds 10` **80-0-0 (100%)**, nature 91.3%,
+  bridge 93.8%; on the two live city seeds vs a bastion-style draft,
+  8/8 wins. Full write-up: [`ANALYSIS-v4-blocked.md`](ANALYSIS-v4-blocked.md).
+
+## Honest caveats (v4)
+
+- The 95% local number is against house bots on the harness's fixed seed
+  sequence, not a held-out set and not the ladder. Ranked opponents draft
+  and contest differently.
+- City at 100% locally mostly proves the pathing bug is gone; it does not
+  prove city is solved against real entrants.
