@@ -1,4 +1,18 @@
-// Terrain-aware Season 3 controller for battle.training (Armor).
+// Terrain-aware Season 3 controller for battle.training (Armor) — v2 candidate.
+//
+// v2 changes, from the first ranked set vs amber-circuit (lost 0-2,
+// hill_locked both games; see ANALYSIS-v2.md): we out-damaged and out-killed
+// the opponent but lost the objective clock. Their two APCs (captureWeight
+// 2) scored 8/tick on the centre and 4/tick on a flank while our MBTs
+// stopped outside the circle to shoot, our scouts died before the centre
+// even opened, and late-game both surviving MBTs parked on the centre
+// (4/tick) exactly matching the uncontested flank APC (4/tick), so the
+// lead could never close. Fixes: (1) never stop-to-shoot outside a point
+// the enemy is exclusively holding — drive in and contest; (2) one
+// designated responder (scout first, then the second MBT/APC) leaves a
+// held centre to contest an enemy-held flank;
+// (3) captureWeight-2 hulls sitting on an
+// objective get extra focus-fire priority.
 //
 // Paid-promotion disclosure: this integration was prepared for a promotedby.ai
 // campaign for battle.training. It is an original controller, not a copy of
@@ -316,9 +330,15 @@ function pickPrimary(o, alive) {
     }
     let score = (THREAT[c.kind] || 20) + (1 - hpFrac) * 55 + inRange * 14
       - (nearest / FP) * 0.7;
-    // Enemies sitting on an objective are worth removing first.
+    // Enemies sitting on an objective are worth removing first; a
+    // captureWeight-2 hull (APC) there is scoring double, so it is the
+    // highest-value kill on the map (v2: amber-circuit's APCs out-scored
+    // us while we shot their MBT/scout).
     for (const ob of o.objectives || []) {
-      if (dist(c.x, c.y, ob.x, ob.y) <= ob.radius) score += 10 + ob.weight * 3;
+      if (dist(c.x, c.y, ob.x, ob.y) <= ob.radius) {
+        score += 10 + ob.weight * 3
+          + ((R.units[c.kind]?.captureWeight ?? 1) - 1) * 22;
+      }
     }
     if (score > bestScore) { bestScore = score; best = c; }
   }
@@ -386,13 +406,37 @@ function assignObjective(u, o) {
   // opens at centreOpensAt and fights for it; flanks are held by the spare
   // capture hull and the scout, not by splitting the squad evenly.
   if (u.kind === "drone") return centreIdx;
-  if (u.kind === "scout") {
-    // Both scouts join the centre fight (splitting one to a flank lost
-    // locally: the centre out-scores both flanks). Only once the centre is
-    // securely ours does one scout peel off to bank the near flank.
-    if (idx === 0 && o.tick > 1400 && centreOurs && !centreContested) return near;
-    return centreIdx;
+
+  // v2 flank responder. v1 sent everyone to the centre and only peeled a
+  // scout to the near flank after tick 1400 with the centre held; against
+  // amber-circuit both scouts were dead by then, the enemy flank APC scored
+  // 4/tick uncontested all game, and our two MBTs on the centre also made
+  // 4/tick, so the deficit was frozen. Now exactly one responder — scout
+  // first, then the second MBT/APC — contests an enemy-held flank (stopping
+  // its scoring is worth as much as holding the centre) once the centre is
+  // ours, or banks an empty flank. At least one hull always stays centre.
+  const aliveGround = (o.units || []).filter(x => x.alive && x.kind !== "drone");
+  if (aliveGround.length >= 2) {
+    const enemyFlank = flankIdx
+      .filter(i => objs[i] && objs[i].owner === 1 - side && objs[i].state === "held")
+      .sort((a, b) => objs[b].weight - objs[a].weight)[0];
+    // Strict gating, measured: also banking an empty flank and raiding an
+    // enemy flank before the centre is ours both looked right on paper but
+    // lost the v2-vs-v1 head-to-head (14-18-8 vs 19-13-8 strict, same 80.0%
+    // seeds10 house set). Only contest an enemy-held flank, only from a
+    // held centre.
+    let flankJob = -1;
+    if (centreOurs && enemyFlank !== undefined) flankJob = enemyFlank;
+    if (flankJob >= 0) {
+      const pref = ["scout", "mbt", "apc", "engineer", "missile", "artillery"];
+      const responder = aliveGround.slice().sort((a, b) =>
+        pref.indexOf(a.kind) - pref.indexOf(b.kind)
+        || (kindIndex.get(b.id) || 0) - (kindIndex.get(a.id) || 0))[0];
+      if (responder && u.id === responder.id) return flankJob;
+    }
   }
+
+  if (u.kind === "scout") return centreIdx;
   if (u.kind === "apc") {
     if (idx === 0) return centreIdx;      // 2x capture on the heavy point
     return centreOurs ? near : centreIdx; // spare APC: flank, or reinforce
@@ -401,7 +445,7 @@ function assignObjective(u, o) {
   return centreIdx; // MBT / missile / artillery support the centre fight
 }
 
-function anchorFor(u, objIdx) {
+function anchorFor(u, objIdx, o) {
   const a = anchors[objIdx];
   if (!a) return ownSpawn;
   const idx = kindIndex.get(u.id) || 0;
@@ -411,7 +455,15 @@ function anchorFor(u, objIdx) {
     case "mbt": return idx % 2 ? a.left : a.right;
     case "missile": return a.back;
     case "artillery": return a.farBack;
-    case "scout": return idx === 0 ? a.far : a.left;
+    case "scout":
+      // NOTE (v2, tested and rejected): staging scouts on the own-side
+      // approach until just before the centre opens — tempting after both
+      // scouts died at ticks 227-359 vs amber-circuit, before
+      // centreOpensAt (500) — cost 7.5 points locally (68.8% vs 76.3%,
+      // seeds10 house set); own-side anchors (71.3%) and earlier scout
+      // kiting (73.8%) also regressed. Early scout presence on the centre
+      // is worth more than scout survival. See ANALYSIS-v2.md.
+      return idx === 0 ? a.far : a.left;
     case "drone": return a.centre;
     default: return a.own;
   }
@@ -484,7 +536,7 @@ globalThis.controller = {
       const hpFrac = u.hp / u.maxHp;
       const objIdx = assignObjective(u, o);
       const obj = objIdx >= 0 ? (o.objectives || [])[objIdx] : null;
-      const anchor = objIdx >= 0 ? anchorFor(u, objIdx) : ownSpawn;
+      const anchor = objIdx >= 0 ? anchorFor(u, objIdx, o) : ownSpawn;
 
       // Nearest visible enemy (any kind) and nearest ground enemy.
       let nearest = null, nearestD = Infinity, nearestGround = null, nearestGroundD = Infinity;
@@ -532,6 +584,18 @@ globalThis.controller = {
         goalField = objIdx >= 0 ? objFields[objIdx] : spawnField;
       }
 
+      // v2 contest-first, movement half: anchors can snap onto passable
+      // ground outside the circle (bridge gorge, city block), and v1 then
+      // "arrives" and parks there while the enemy scores. If the enemy
+      // exclusively holds our assigned point and we are outside it, the
+      // goal is the point itself, not the anchor.
+      if (!mustRetreat && !incoming && obj && obj.owner === 1 - side
+          && obj.state === "held" && dist(u.x, u.y, obj.x, obj.y) > obj.radius
+          && u.kind !== "drone" && u.kind !== "artillery" && u.kind !== "missile") {
+        goal = [obj.x, obj.y];
+        goalField = objFields[objIdx];
+      }
+
       // Range-band keeping for shooters with a visible primary: close to
       // effective range, then stop and shoot (moving dispersion is real).
       let wantStop = false;
@@ -541,8 +605,16 @@ globalThis.controller = {
         const d = dist(u.x, u.y, myTarget.x, myTarget.y);
         const effRange = gun.maxRange * (u.kind === "scout" ? 0.82 : 0.9);
         const onObjective = obj && dist(u.x, u.y, obj.x, obj.y) <= obj.radius;
+        // v2 contest-first: if the enemy exclusively holds our assigned
+        // point they are scoring every tick (an APC there scores double).
+        // Stopping outside the circle to shoot — v1's MBT behaviour, which
+        // parked 10-16 tiles out while amber-circuit's centre APC made
+        // 8/tick — never contests it. Drive into the circle first; the
+        // stop-to-shoot discipline resumes once we are inside.
+        const enemyScoring = obj && obj.owner === 1 - side && obj.state === "held";
         if (d <= effRange && lineOfFireClear(u, myTarget.x, myTarget.y, o)
             && !incoming && !mustRetreat
+            && !(enemyScoring && !onObjective)
             && (onObjective || u.kind === "mbt" || u.reload <= 25)) {
           wantStop = true;
         } else if (d > gun.maxRange && obj && obj.owner === 1 - side
