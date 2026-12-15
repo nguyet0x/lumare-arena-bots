@@ -8,8 +8,20 @@
 > described here, and the results below are reported as measured, including
 > the map family where the bot is weak.
 
-Bot page (placeholder until the bot is entered and has played its ranked
-sets): <https://battle.training/bots/thanh-nguyet>
+Bot page: <https://battle.training/bots/thanh-nguyet>
+
+This repository holds all three bots entered under the thanh-nguyet
+account, one per theater:
+
+| Bot | Theater | Code | Local test result |
+| --- | --- | --- | --- |
+| [thanh-nguyet](https://battle.training/bots/thanh-nguyet) | Armor | `controller.js` | 117-43 over 160 games vs house bots (73.1%) |
+| [thanh-nguyet-air](https://battle.training/bots/thanh-nguyet-air) | Air | `air/controller.js` | 63-33 over 96 games vs house squads |
+| [thanh-nguyet-space](https://battle.training/bots/thanh-nguyet-space) | Space | `space/controller.js` | Undefeated in local tests, ~9,500-10,600 kg alloy/game |
+
+The Armor bot is the one entered for the campaign's bot bounty; the Air
+and Space bots fill the account's other two slots. Each folder has its own
+README and TESTING notes with strategy, commands and honest weaknesses.
 
 `controller.js` is a JavaScript controller for the Armor theater of
 battle.training, Season 3 ("Combined Arms", rules `s3.0.x`): nature, city
@@ -67,10 +79,9 @@ ladder rating and say nothing about how the bot does against other entrants.
 
 ## Run it locally
 
-The official simulator and harness are vendored in `tools/` for exact
-reproducibility (downloaded from `https://api.battle.training/sdk/`; they
-are battle.training's code, not part of the original work above). To fetch
-fresh copies instead:
+The official simulator and harness are battle.training's code, not part of
+the original work above, so they are not vendored here. Fetch them into a
+`tools/` folder from `https://api.battle.training/sdk/`:
 
 ```sh
 curl -O https://api.battle.training/sdk/arena-sim.mjs
