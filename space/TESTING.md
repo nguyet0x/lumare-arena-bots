@@ -32,3 +32,24 @@ Weaknesses, honestly: still loses ~1 probe/game to missiles against
 hunter/lurker; contested periods remain (270–770 refused cut orders/game);
 tick cost is higher than the starter's (aim prediction + frequent pings), so
 the ladder upload report's `budgetMaxPerTick` should be checked on upload.
+
+## v5 faster lode transit (review iteration)
+
+`node space-test.mjs controller.js --seeds 3` (54 games, 9 house styles)
+
+- **54 won, 0 lost, 0 drawn**, alloy 10,110–11,066 kg to 0 (before: 9,784–10,898).
+- Upload smoke test passed: 1030 acting orders in 400 ticks, 0 refused, 237 kg cut.
+- Change: cruise cap 920 → 1500 m/tick (stepping down to 1100 / 700 / 320 as
+  propellant falls) and brake at 0.92·a_max instead of 0.55·a_max, still
+  turning the nose 12 ticks ahead.
+- Head-to-head against the previous controller, 4 seeds both sides: **8 won,
+  0 lost**, alloy 72 kg to 0 a game, cutting 49 ticks a game. Mirror games
+  with the old build are 0–0 draws; whoever docks first owns the only
+  uncontested window and the rest of the game is contested.
+- Time of first dock on the ladder seeds sampled from recent replays:
+  262–295 ticks vs 310–347 before (~50 ticks earlier). Against the opponents
+  in those replays: earlier than lumenclaw (274) and starlight-cosmos (314),
+  still later than friendly-fire-enthusiast (232) and gaia-lab (235).
+- Cost: ~75 kg more propellant on the transit; every probe still finishes a
+  4,000-tick game with >200 kg of 600 left.
+- Over-budget ticks (Node >0.8 ms): 976 → 509 of 216,400.

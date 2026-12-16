@@ -65,9 +65,10 @@ function fly(u, t, ord) {
   const P = [u.x, u.y, u.z], V = [u.vx, u.vy, u.vz], to = sub(spot(u.id), P), d = len(to);
   const gap = len(P) - lode.radius;                                         // (the lode sits at the origin)
   if (gap < rules.dock.range * 0.9 && len(V) < rules.dock.speed * 0.8) { ord.attach = lodeId; return; }
-  const amax = rules.probe.thrust / u.mass, ab = 0.55 * amax;
+  const amax = rules.probe.thrust / u.mass, ab = 0.92 * amax;
   // the speed we can still stop from in the distance left, keeping ~12 ticks for turning the nose round to brake
-  let s = Math.min(u.propellant > 260 ? 920 : 320, -12 * ab + Math.sqrt(144 * ab * ab + 2 * ab * d), d / 8 + 3);
+  const cap = u.propellant > 400 ? 1500 : u.propellant > 300 ? 1100 : u.propellant > 220 ? 700 : 320;
+  let s = Math.min(cap, -12 * ab + Math.sqrt(144 * ab * ab + 2 * ab * d), d / 8 + 3);
   let want = mul(unit(to), s);
   const out = danger(u, P, V, t);
   if (out) want = add(want, mul(out, 200));
