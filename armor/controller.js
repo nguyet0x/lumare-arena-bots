@@ -1,4 +1,17 @@
-// Terrain-aware Season 3 controller for battle.training (Armor) — v4 candidate.
+// Terrain-aware Season 3 controller for battle.training (Armor) — v5 candidate.
+//
+// v5 change, from the ranked 0-2 loss m_1dbd2a003e47 vs sevro-pack (game 1
+// hill_locked at 4800 ticks, 5150-5738; game 2 eliminated at 1863, 944-1386):
+// a missile always stationed at `a.back` (9 tiles behind the circle edge of a
+// 5-tile-radius point) cannot see the far half of the point (sensor 18 tiles)
+// and, with no contact, never moves. In game 1 the missile sat at `a.back`
+// from tick 346 to 4800 (throttle 0 on 4,453 of 4,760 ticks, 3 shots), was the
+// only surviving hull from tick 2272, scored nothing, and the set was lost on
+// points by 588. Fix: when it is the last ground hull alive and no ground
+// enemy is inside the 13-tile kite band, the missile takes its objective
+// (anchor `a.own`, inside the circle) instead of idling outside it. With a
+// squad still fighting it keeps the v4 staging rule; the kite rule still
+// pulls it out when a ground enemy closes inside 13 tiles.
 //
 // v4 fix, from two ranked city sets vs bastion lost 0-2 with score exactly
 // 0 (m_a1aab792bf17, m_adf3ce5cba8f; see ANALYSIS.md): the
@@ -562,6 +575,7 @@ globalThis.controller = {
     if (!R) return { units: [] };
     updateMemory(o);
     const alive = o.units.filter(u => u.alive);
+    const soloGround = alive.filter(x => x.kind !== "drone").length === 1;
     const primary = pickPrimary(o, alive);
     const orders = [];
     let say = null;
@@ -636,6 +650,15 @@ globalThis.controller = {
           && obj.state === "held" && dist(u.x, u.y, obj.x, obj.y) > obj.radius
           && u.kind !== "drone" && u.kind !== "artillery" && u.kind !== "missile") {
         goal = [obj.x, obj.y];
+        goalField = objFields[objIdx];
+      }
+
+      // v5 last-hull rule: a missile left alone with no ground enemy in
+      // the kite band takes the point itself instead of holding a.back
+      // outside the circle while the enemy scores.
+      if (u.kind === "missile" && soloGround && objIdx >= 0 && obj
+          && (!nearestGround || nearestGroundD >= FP * 13)) {
+        goal = anchors[objIdx].own;
         goalField = objFields[objIdx];
       }
 

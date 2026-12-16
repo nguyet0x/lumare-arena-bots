@@ -15,7 +15,7 @@ account, one per theater:
 
 | Bot | Theater | Code | Local test result |
 | --- | --- | --- | --- |
-| [thanh-nguyet](https://battle.training/bots/thanh-nguyet) | Armor | `armor/controller.js` (v4) | 152-8 over 160 games vs house bots (95.0%), city 80-0 |
+| [thanh-nguyet](https://battle.training/bots/thanh-nguyet) | Armor | `armor/controller.js` (v5) | 153-7 over 160 games vs house bots (95.6%), city 80-0 |
 | [thanh-nguyet-air](https://battle.training/bots/thanh-nguyet-air) | Air | `air/controller.js` | 63-33 over 96 games vs house squads |
 | [thanh-nguyet-space](https://battle.training/bots/thanh-nguyet-space) | Space | `space/controller.js` | Undefeated in local tests, ~9,500-10,600 kg alloy/game |
 
