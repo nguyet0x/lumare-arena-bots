@@ -137,10 +137,63 @@ node tools/local-test.mjs controller.js --rules s3 --seeds 5 --vs brawler,holder
   bridge 93.8%; on the two live city seeds vs a bastion-style draft,
   8/8 wins. Full write-up: [`ANALYSIS.md`](ANALYSIS.md).
 
-## Honest caveats (v4)
+## v5 — last-hull missile objective hold (2026-12-16)
 
-- The 95% local number is against house bots on the harness's fixed seed
+Ranked set `m_1dbd2a003e47` vs `sevro-pack` lost 0-2: game 1 `hill_locked`
+at 4,800 ticks (5,150-5,738), game 2 `eliminated` at 1,863 (944-1,386).
+Replay evidence: in game 1 the missile (`a.back`, 9 tiles behind the edge of
+a radius-5 point, so 14 tiles from the centre but an 18-tile sensor) sat
+outside the circle from tick 346 to 4,800 — throttle 0 on 4,453 of 4,760
+ticks, 3 shots — and was the only surviving hull from tick 2,272. It scored
+nothing and the set was lost on points by 588.
+
+Change (armor/controller.js): when the missile is the last ground hull alive
+and no ground enemy is inside the 13-tile kite band, its movement goal is
+the objective's `a.own` anchor (inside the circle) instead of `a.back`. With
+a squad still fighting, and whenever a ground enemy is within 13 tiles, it
+keeps the v4 staging. Nothing else changed.
+
+```sh
+node tools/local-test.mjs controller.js --rules s3 --seeds 20 --vs brawler,holder,random,hunter --quiet
+# games 160  W-L-D 153-7-0  win rate 95.6%
+#   vs brawler 39-1 · vs holder 38-2 · vs random 40-0 · vs hunter 36-4
+#   damage dealt/taken per game 442/187 · refused 0.0 · tick errors 0
+#   replays verified 160/160 · blocked 0.9% of ticks (v4: 0.8%)
+node tools/local-test.mjs controller.js --rules s3 --seeds 40 --vs brawler,holder,random,hunter --quiet
+# games 320  W-L-D 306-14-0  win rate 95.6%  (v4 on the same run: 301-19, 94.1%)
+#   vs brawler 79-1 · vs holder 76-4 · vs random 80-0 · vs hunter 71-9
+node tools/local-test.mjs controller.js --rules s3 --family nature --seeds 10 --vs brawler,holder,random,hunter --quiet
+# nature: 74-6-0 (92.5%)    (v4: 73-7)
+node tools/local-test.mjs controller.js --rules s3 --family bridge --seeds 10 --vs brawler,holder,random,hunter --quiet
+# bridge: 76-4-0 (95.0%)    (v4: 75-5)
+node tools/local-test.mjs controller.js --rules s3 --family city --seeds 10 --vs brawler,holder,random,hunter --quiet
+# city:   80-0-0 (100%)     (v4: 80-0)
+node tools/local-test.mjs controller.js --rules s3 --seeds 5 --vs brawler,holder,random,hunter --profile --quiet
+# hello() p50 21 ms max 52 ms · tick() p50 0.008 ms p99 0.088 ms max 1.6 ms
+# (v4 profile: hello max 56 ms · tick p50 0.007 p99 0.085 max 2.2 ms)
+```
+
+Reproduced the failure mode on a house-bot seed (holder, seed 2802362286,
+side 1) with `runMatch` + `onTick`: v4 parks the missile at [75,75], 15.6
+tiles from the centre (radius 6), last ground hull from tick 1,707, and
+loses `hill_locked` at 4,601 (38-7,598); v5 drives it to [67,67], 3.8 tiles
+from the centre (inside the circle), and the same seed is a win at 2,573.
+Note the rank-1 objective on that map weighs 3, not the centre's 4.
+
+Rejected on measurement (same `--seeds 20` run, v4 baseline 152-8-0):
+always anchoring the missile at `a.own` → 144-16-0; moving any missile with
+no shootable contact for 300 ticks into the circle → 148-12-0. Both expose
+the 90-hp hull while the squad is still fighting. The last-hull gate avoids
+that. Seeds are the harness's fixed sequence; `--seeds 40` is the least
+overfit number here.
+
+## Honest caveats (v5)
+
+- The ~96% local number is against house bots on the harness's fixed seed
   sequence, not a held-out set and not the ladder. Ranked opponents draft
   and contest differently.
 - City at 100% locally mostly proves the pathing bug is gone; it does not
   prove city is solved against real entrants.
+- The v5 rule only fires when the missile is the last ground hull alive; it
+  does not help a squad whose missile is parked while other hulls are still
+  fighting. The wider variants measured worse.
