@@ -139,7 +139,7 @@ globalThis.controller = {
       for (let t = 0; t <= 10; t += 1) clear = Math.min(clear, p[2] + Math.min(0, v[2]) * t - ground(p[0] + v[0] * t, p[1] + v[1] * t));
       const nAvail = Math.min(u.gAvailable / FP, rules.craft[u.kind].gMax);
       // height needed to pull out of the current descent at the available g, plus a turn of reaction
-      const pullout = v[2] < 0 ? -v[2] * v[2] / (2 * 9.81 * Math.max(0.5, nAvail * 0.6 - 1)) : 0;
+      const pullout = v[2] < 0 ? v[2] * v[2] / (2 * 9.81 * Math.max(0.5, nAvail * 0.6 - 1)) : 0;
       if (clear < 350 + pullout + speed * 0.8) { dir = [v[0], v[1], Math.max(speed * 0.9, 60)]; maxG = 7; }
       if (p[0] < 1800 || p[1] < 1800 || p[0] > size - 1800 || p[1] > size - 1800)
         dir = sub([size / 2, size / 2, Math.max(p[2], 4200)], p);

@@ -32,22 +32,24 @@ api.battle.training), rules air-s1.0.0-proto.6. Both sides, every house squad.
   chasing bombers. Slowest local tick ~62 ms in Node (house runner figure;
   ladder sandbox budget is bytecode-counted, upload smoke test will tell).
 
-## v5 pull-out-aware terrain guard (review iteration)
+## v2 pull-out-aware terrain guard (review iteration)
+
+Upload label: v2 (live is v1).
 
 `node air-test.mjs controller.js --seeds 12` (192 games, same seeds for both
 builds)
 
-- **147 won, 45 lost, 0 drawn** (before: 129 won, 63 lost).
-- drone 24–0, runner 24–0, rammer 24–0, turner 19–5, boomer 10–14,
-  ace 13–11, striker 19–5, hauler 14–10.
+- **156 won, 36 lost, 0 drawn** (before: 129 won, 63 lost).
+- drone 24–0, runner 24–0, rammer 24–0, turner 21–3, boomer 12–12,
+  ace 13–11, striker 22–2, hauler 16–8.
 - Change: the terrain guard no longer uses a flat 650 m / 8-tick margin. It
   looks 10 ticks ahead every tick and requires the height actually needed to
   pull out of the current descent, `v_z² / (2·9.81·(n_avail·0.6 − 1))`, plus
   0.8 s of reaction; `n_avail = min(gAvailable, gMax)`. The steer pull cap is
   now clamped by `gAvailable` so it stops commanding lift the wing cannot
-  make. Across the 192 games our aircraft losses fell 250 → 172 and ground
-  impacts 104 → 17.
-- 6-seed check: 63–33 → 72–24.
+  make. Across the 192 games our aircraft losses (official runner tally) are
+  149, of which ground impacts 14 (baseline 250 aircraft / 104 ground).
+- 6-seed check: 63–33 → 80–16.
 - Not changed: bombs almost never drop (0 drops in the previous build, 2 in
   this one, 0 hits; a loosened trigger gave 37 drops and still 0 hits, because
   the blast radius is 6 m and the wind is not reported) and radar missiles
