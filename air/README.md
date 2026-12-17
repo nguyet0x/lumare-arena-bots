@@ -22,8 +22,9 @@ anything and finishes with heat-seekers and guns.
   an altitude trade, boost.
 - When no air target is known, the Warden bombs enemy ground targets with a
   simple fall-time lead, then climbs away from flak.
-- Terrain look-ahead, arena-bounds recovery, wingman separation, pilot-strain
-  pull cap and fuel-aware throttle/boost.
+- Pull-out-aware terrain guard (10-tick look-ahead, height to pull out at the
+  available g), steer pull cap clamped by gAvailable, arena-bounds recovery,
+  wingman separation, pilot-strain pull cap and fuel-aware throttle/boost.
 
 ## Test locally
 

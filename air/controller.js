@@ -30,7 +30,7 @@ function steer(u, dir, maxG) {
   const L = len(e) > 1e-6 ? add(mul(norm(e), Math.min(maxG, Math.acos(c) * 12)), level) : level;
   const right = cross(up, f), want = norm(L);
   const phi = Math.atan2(dot(want, right), dot(want, up));
-  const cap = u.strain > 0.45 * FP ? 4.2 : maxG;
+  const cap = Math.min(u.strain > 0.45 * FP ? 4.2 : maxG, (u.gAvailable / FP) * 0.96);
   const pull = Math.abs(phi) < 1.15 ? Math.min(len(L) * Math.cos(phi), cap) : 0.4;
   return { roll: Math.round(clamp(phi * 2.6, -1, 1) * FP), pull: Math.round(clamp(pull, -1, cap) * FP) };
 }
@@ -136,8 +136,11 @@ globalThis.controller = {
       // --- safety: terrain ahead and arena bounds override everything but evasion
       const size = rules.size * M;
       let clear = Infinity;
-      for (let t = 0; t <= 8; t += 2) clear = Math.min(clear, p[2] + Math.min(0, v[2]) * t - ground(p[0] + v[0] * t, p[1] + v[1] * t));
-      if (clear < 650) { dir = [v[0], v[1], Math.max(len(v), 90)]; maxG = 7; }
+      for (let t = 0; t <= 10; t += 1) clear = Math.min(clear, p[2] + Math.min(0, v[2]) * t - ground(p[0] + v[0] * t, p[1] + v[1] * t));
+      const nAvail = Math.min(u.gAvailable / FP, rules.craft[u.kind].gMax);
+      // height needed to pull out of the current descent at the available g, plus a turn of reaction
+      const pullout = v[2] < 0 ? v[2] * v[2] / (2 * 9.81 * Math.max(0.5, nAvail * 0.6 - 1)) : 0;
+      if (clear < 350 + pullout + speed * 0.8) { dir = [v[0], v[1], Math.max(speed * 0.9, 60)]; maxG = 7; }
       if (p[0] < 1800 || p[1] < 1800 || p[0] > size - 1800 || p[1] > size - 1800)
         dir = sub([size / 2, size / 2, Math.max(p[2], 4200)], p);
 
