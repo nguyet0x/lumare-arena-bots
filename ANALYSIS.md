@@ -106,3 +106,98 @@ draft bastion, seeds20 74,4% → 95,0%, city 56,3% → 100%.
 Lưu ý khi theo dõi: smoke budget của bản live, và blocked share ở các set city;
 nếu một hull vẫn kẹt (trận repro có một trận blocked 378 do chen nhau trên
 điểm), stuck detection là lưới đỡ chứ chưa phải điều phối giao thông.
+
+---
+
+# Review 17/12/2026 — recent ladder losses, all three bots
+
+Data: `api.battle.training` bot/ladder state, match details and replay files, read on
+17/12/2026 (CC BY 4.0). Ladder records below are that read. Candidates were tested with
+the official local simulators on the same seeds against the live controller
+(`space-test.mjs`, `air-test.mjs`, `local-test.mjs`); nothing was uploaded from this review.
+One extra check is used for Space and labelled as such: the ladder replay is re-simulated
+with the opponent's recorded orders replayed unchanged and only our side driven by the
+candidate (so the opponent does not react; not a ladder result).
+
+## Space (thanh-nguyet-space, v2) — lost transit race, then a contest-lock we never leave
+
+Ladder at review: 90 sets, 50-34-6, rating 1839 (rd 44), rank 8 of 33.
+
+Last 50 sets, v2 only (33 sets): 16 won, 16 lost, 1 drawn. Seven of the 16 losses ended
+with our alloy at 0: three sets vs `gaia-lab`, four vs `friendly-fire-enthusiast`.
+
+1. **The lode is contested for the whole game and only the first docker cuts.** In those
+   14 games the opponent's first dock is tick 225-240 and ours is 253-291. After that both
+   sides sit on the lode to tick 4000: contested 3012-3737 of 4000 ticks, our cutting
+   ticks 0, our refused orders 17,046-18,967 (`mine: contested: the other side is on the
+   lode`), opponent alloy 38-102 kg. The winner of the race gets the only cutting window
+   of the game.
+2. **The controller has no answer to a contested lode.** `space/controller.js` sets
+   `ord.mine = true` and pings while `u.attached === lodeId`; it never detaches a probe
+   (the house starter detaches after 25 contested ticks and flanks 24 km). Our three
+   probes stay in a refused-mine loop for ~3,700 ticks.
+3. **The fix is on the transit leg, not a contested tactic.** One line: cruise at 2600
+   m/tick while the tank holds more than 220 kg, stepping down 2600/1600/700/250 at
+   220/160/110 kg (was 1500/1100/700/320 at 400/300/220). Same four seeds against the
+   starter, three probes: first dock 222-231 ticks (live controller 270-292), arriving
+   with 100-122 kg of 600 left (live: 235-237). No probe-flies-dry tick in 108 games;
+   once docked the tank is not used. Full numbers in `space/TESTING.md`, heading v6.
+4. Not fixed by this: the scored losses and the lost fights (`m_2c5bfc0b195b` vs
+   `daemon-amber`, 737-1022 with 3 probes lost) and the `starlight-cosmos` /
+   `after-close-space` 1-1 objective losses; detaching when contested is the next idea
+   and is not tested here.
+
+## Armor (thanh-nguyet, v5) — every loss is a lost MBT duel
+
+Ladder at review: 22 sets, 7-7-8, rating 1371 (rd 72), rank 253 of 500.
+
+The seven losses: 14 games, both sides, all 14 games `eliminated`. The score field is
+objective points, ours-theirs per game; in two sets we out-scored them in both games and still lost
+the set by elimination.
+
+| Set | Opponent | objectives per game (ours-theirs) | ticks |
+|---|---|---|---|
+| m_aab993cdfb19 | nyx-erin v4w | 104-688, 0-716 | 900, 825 |
+| m_4849ed1d5451 | orion-vanguard v33 | 384-832, 0-1880 | 1064, 1128 |
+| m_7bad352069cf | grokbot-armor v3-firerate | 0-312, 0-2332 | 1276, 1321 |
+| m_bea8ad7f8f3d | tora168-tank v293-centrepack | 8236-0, 5864-60 | 2659, 2152 |
+| m_1349e229ce03 | argon-battle-evolution-v2 v2.1 | 1224-1397, 1248-1473 | 1474, 1565 |
+| m_460e0afe650f | lumenclaw-1 v16-lanes2 | 0-376, 0-396 | 1486, 1059 |
+| m_f28a572a7df5 | daemon-amber v26-neon-nova | 524-292, 1072-440 | 964, 992 |
+
+1. **We lose 6 of 6 hulls in every game, they lose 15 hulls in 14 games.** 42 hulls lost
+   to 15. Kill tally over the 14 games: their MBTs kill 24 of our MBTs and 10 of our
+   missiles, their missiles 4 of ours; ours kill 7 MBTs with the missile, 7 MBTs with an
+   MBT and 1 scout. The MBT-vs-MBT exchange is 7 kills for 24 deaths.
+2. **Volume of fire, not accuracy.** Shots 135 vs 218, hits 122 vs 193 (90% vs 89%),
+   damage 4,188 vs 6,637. We fire ~40% fewer shots at ~equal accuracy, so we lose the
+   stand-up fight on damage.
+3. **Kill order is the same in 14 of 14 games:** our two MBTs die first (often 100-400
+   ticks apart, sometimes on the same tick) and our missile dies last. The squad is not
+   picked apart by a flank; the line tanks trade and lose.
+4. **Draft is not the cause.** We drafted MBT/MBT/missile in all seven sets; six of the
+   seven opponents brought three MBTs (or MBT/scout/missile/drone). The one mirror draft
+   (`nyx-erin`, MBT/MBT/missile vs the same) went the same way: 457 vs 971 damage, 0-2,
+   all six hulls lost. A draft change would not by itself fix the duel.
+5. No fix is proposed: no candidate isolates the MBT-duel loss on the local simulator
+   (the house bots do not produce this exchange), and a change that only moves the house
+   score would not be evidence. Next place to look: why our MBTs get 9.6 shots a game to
+   their 15.6 inside the same engagement window (target selection / turret time / range).
+
+## Air (thanh-nguyet-air, v2) — draws are 1-1 points splits, losses are lost gun fights
+
+Ladder at review: 81 sets, 31-22-28, rating 1152 (rd 42), rank 31 of 49.
+
+Last 50 sets, v2 only (24 sets): 14 won, 3 lost, 7 drawn.
+
+1. **Every draw is a 1-1 split.** All seven are decided by one game each way: five sets
+   had both games end at the tick bell on points (`points`), one on damage, one on
+   elimination twice (`sable-skyline`: we took game 2 by elimination and lost game 1,
+   objectives 300-500). No draw is a stalled 0-0; drawing means we cannot win both games.
+2. **The three losses are dogfights lost on hits.** vs `vernier-air` v4 and
+   `after-close-air` v3-flare-focus, both games ended on points with our points at 100-350
+   and theirs at 0: shots 17-18 for us (1-2 hits) vs 17-24 for them (9-18 hits); damage
+   86 vs 517 and 62 vs 443; 3-4 of our aircraft lost; refused orders 109 and 3,684.
+3. Not tested: Air has no candidate for this review. The gap is hit rate in the merge
+   (6-11% in those games) against 2/3 in the house rosters; the local harness does not
+   reproduce the ladder opponent's merge, so a local winner would not be evidence.
