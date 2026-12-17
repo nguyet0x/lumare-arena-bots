@@ -12,8 +12,8 @@ Ladder: https://battle.training/ladders/space
 All three probes race to the lode, dock on our side and cut alloy. Compared
 with the house starter (whose published-physics integrator this builds on):
 
-- **Faster transit**: higher cruise cap (1500 m/tick while propellant is
-  plentiful, stepping down to 1100 / 700 / 320 as it falls) and a harder
+- **Faster transit**: higher cruise cap (2600 m/tick while more than 220 kg of
+  propellant is left, stepping down to 1600 / 700 / 250 as it falls) and a harder
   braking allowance (0.92 of max thrust), so we dock and start cutting
   earlier; tighter coast band so burns stay purposeful.
 - **Contest-breaking**: while the lode is contested we ping far more often

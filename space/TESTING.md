@@ -53,3 +53,30 @@ the ladder upload report's `budgetMaxPerTick` should be checked on upload.
 - Cost: ~75 kg more propellant on the transit; every probe still finishes a
   4,000-tick game with >200 kg of 600 left.
 - Over-budget ticks (Node >0.8 ms): 976 → 509 of 216,400.
+
+## v6 earlier first dock (review iteration)
+
+`node space-test.mjs controller.js --seeds 3` (54 games, 9 house styles)
+
+- **54 won, 0 lost, 0 drawn**, alloy 10,324–11,247 kg to 0 (v5: 9,784–10,898).
+- `--seeds 6` (108 games): **108 won, 0 lost, 0 drawn**, alloy 10,430–11,243 kg.
+- Upload smoke test passed: 1198 acting orders in 400 ticks, 0 refused, 0 probes lost,
+  424 kg cut.
+- Change: one line, the cruise cap while the tank is above 220 kg: 1500 → 2600 m/tick,
+  stepping down 2600 / 1600 / 700 / 250 at 220 / 160 / 110 kg (was 1500 / 1100 / 700 / 320
+  at 400 / 300 / 220). No new state, no API change.
+- First dock on 4 of the harness seeds, three probes: **222–231 ticks** (v5: 270–292);
+  arrives with 100–122 kg of 600 left (v5: 235–237). No probe-flies-dry tick in 108
+  games; once docked the tank is not used.
+- Head-to-head against the live controller, 4 seeds both sides: **8 won, 0 lost**,
+  alloy 95 kg to 0 a game.
+- Cutting 3,774 ticks a game (v5: 3,670).
+- Replays of the seven zero-alloy ladder losses (gaia-lab ×3, friendly-fire-enthusiast
+  ×4), our side driven by this controller with the opponent's recorded orders replayed
+  unchanged: **14 of 14 games won**, our first dock 220–231 ticks (live controller in the
+  same replays: 264–291), opponent alloy 0 in all 14 (live: 38–102 kg). The live
+  controller reproduces the recorded alloy to the kg on these replays. Supplement only —
+  the opponent does not react to us.
+- Timing: 3 seeds 823 (858 on a rerun) of 216,400 ticks over 0.8 ms (v5: 976); on 6
+  seeds 2,527 and 2,623 of 432,400 (0.58–0.61%, the harness prints TOO SLOW) against
+  v5's 1,792 on the same box and seeds — see the PR risk note.

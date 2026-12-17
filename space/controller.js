@@ -67,7 +67,7 @@ function fly(u, t, ord) {
   if (gap < rules.dock.range * 0.9 && len(V) < rules.dock.speed * 0.8) { ord.attach = lodeId; return; }
   const amax = rules.probe.thrust / u.mass, ab = 0.92 * amax;
   // the speed we can still stop from in the distance left, keeping ~12 ticks for turning the nose round to brake
-  const cap = u.propellant > 400 ? 1500 : u.propellant > 300 ? 1100 : u.propellant > 220 ? 700 : 320;
+  const cap = u.propellant > 220 ? 2600 : u.propellant > 160 ? 1600 : u.propellant > 110 ? 700 : 250;
   let s = Math.min(cap, -12 * ab + Math.sqrt(144 * ab * ab + 2 * ab * d), d / 8 + 3);
   let want = mul(unit(to), s);
   const out = danger(u, P, V, t);
