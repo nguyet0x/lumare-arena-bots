@@ -1,4 +1,10 @@
-// Terrain-aware Season 3 controller for battle.training (Armor) — v5 candidate.
+// Terrain-aware Season 3 controller for battle.training (Armor) — v6.
+//
+// v6 change: sidestep to open a shadowed firing lane. Tick-level replay
+// analysis of the 18 Dec 2026 losses showed the second MBT shadowed behind
+// the first, loaded, in range and aimed but unable to fire, frozen by
+// stop-to-shoot, which never checked the friendly lane. A shadowed MBT now
+// steps perpendicular to its firing line until the lane clears.
 //
 // v5 change, from the ranked 0-2 loss m_1dbd2a003e47 vs sevro-pack (game 1
 // hill_locked at 4800 ticks, 5150-5738; game 2 eliminated at 1863, 944-1386):
@@ -434,7 +440,9 @@ function lineOfFireClear(u, tx, ty, o) {
 }
 
 // Season 3 friendly fire: never shoot through a friendly hull.
-function friendlyInLane(u, tx, ty, alive) {
+// v6: laneBlocker returns the friendly hull shadowing the lane (or null),
+// so a shadowed MBT can sidestep to open it; friendlyInLane wraps it.
+function laneBlocker(u, tx, ty, alive) {
   const vx = tx - u.x, vy = ty - u.y;
   const len2 = vx * vx + vy * vy || 1;
   for (const f of alive) {
@@ -442,11 +450,14 @@ function friendlyInLane(u, tx, ty, alive) {
     const t = ((f.x - u.x) * vx + (f.y - u.y) * vy) / len2;
     if (t < 0.08 || t > 0.92) continue;
     const clear = (R.units[f.kind].radius || FP * 0.55) + FP * 0.3;
-    if (dist(f.x, f.y, u.x + vx * t, u.y + vy * t) < clear) return true;
+    if (dist(f.x, f.y, u.x + vx * t, u.y + vy * t) < clear) return f;
   }
-  return false;
+  return null;
 }
 
+function friendlyInLane(u, tx, ty, alive) {
+  return laneBlocker(u, tx, ty, alive) !== null;
+}
 // --- Objective assignment ---------------------------------------------------
 function assignObjective(u, o) {
   const objs = o.objectives || [];
@@ -682,7 +693,30 @@ globalThis.controller = {
             && !incoming && !mustRetreat
             && !(enemyScoring && !onObjective)
             && (onObjective || u.kind === "mbt" || u.reload <= 25)) {
+          // v6: a shadowed MBT (friendly hull in its firing lane) must not
+        // freeze loaded and aimed behind it; sidestep perpendicular to
+        // the firing line until the lane clears.
+        const blocker = u.kind === "mbt" ? laneBlocker(u, myTarget.x, myTarget.y, alive) : null;
+        if (!blocker) {
           wantStop = true;
+        } else {
+          const vx = myTarget.x - u.x, vy = myTarget.y - u.y;
+          const len = Math.hypot(vx, vy) || 1;
+          const cross = vx * (blocker.y - u.y) - vy * (blocker.x - u.x);
+          let sgn = cross >= 0 ? -1 : 1;
+          const px = -vy / len, py = vx / len;
+          let gx = u.x + px * sgn * FP * 4, gy = u.y + py * sgn * FP * 4;
+          if (!pointPassable(gx, gy) || !segmentPassable(u.x, u.y, gx, gy)) {
+            sgn = -sgn;
+            gx = u.x + px * sgn * FP * 4;
+            gy = u.y + py * sgn * FP * 4;
+          }
+          if (pointPassable(gx, gy)) {
+            goal = [gx, gy];
+            goalField = null;
+            st.goal = null;
+          }
+        }
         } else if (d > gun.maxRange && obj && obj.owner === 1 - side
             && dist(u.x, u.y, obj.x, obj.y) > obj.radius * 1.6) {
           // Enemy holds our assigned point and we cannot reach them from
