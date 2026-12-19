@@ -197,3 +197,32 @@ overfit number here.
 - The v5 rule only fires when the missile is the last ground hull alive; it
   does not help a squad whose missile is parked while other hulls are still
   fighting. The wider variants measured worse.
+
+## v6 — sidestep to open shadowed firing lane
+
+v6 adds a lane-opening sidestep: tick-level replay analysis of the 18 Dec
+2026 losses showed the second MBT shadowed behind the first (median 155
+ticks/game on nature) — loaded, in range and aimed but unable to fire,
+frozen by stop-to-shoot which never checked the friendly lane. Now a
+shadowed MBT steps perpendicular to its firing line until the lane clears.
+
+Change (`armor/controller.js`): `friendlyInLane` is split into `laneBlocker`,
+which returns the friendly hull in the lane (or `null`), plus a boolean
+wrapper. In the stop-to-shoot block, a shadowed MBT no longer sets
+`wantStop`; it sidesteps perpendicular to its firing line (away from the
+blocker, flipping side if the step is impassable) until the lane clears.
+
+```sh
+node tools/local-test.mjs controller.js --rules s3 --seeds 20 --vs brawler,holder,random,hunter --quiet
+# games 160  W-L-D 153-7-0  win rate 95.6%
+#   damage dealt/taken per game 436/181
+node tools/local-test.mjs controller.js --rules s3 --seeds 40 --vs brawler,holder,random,hunter --quiet
+# games 320  W-L-D 309-11-0  win rate 96.6%
+#   vs brawler 79-1 · vs holder 76-4 · vs random 80-0 · vs hunter 74-6
+#   damage dealt/taken per game 438/178 · replays verified 320/320
+node tools/local-test.mjs controller.js --rules s3 --family city --seeds 10 --vs brawler,holder,random,hunter --quiet
+# city:   80-0-0 (100%)
+node tools/local-test.mjs controller.js --rules s3 --family nature --seeds 10 --vs brawler,holder,random,hunter --quiet
+# nature: 75-5-0 (93.8%)
+```
+
