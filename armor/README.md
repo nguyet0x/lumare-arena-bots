@@ -42,7 +42,7 @@ ammunition, and drones that cannot capture.
   dodging from `obs.incoming`, low-HP and out-of-ammo retreat to spawn for
   resupply, and range-band kiting for fragile hulls.
 
-Draft (v5): two MBTs + one missile carrier on every family. Earlier
+Draft (v6): two MBTs + one missile carrier on every family. Earlier
 versions drafted two MBTs + two scouts; the missile draft tied on overall
 local win rate and was better on city (see `TESTING.md`). The code still
 handles every other unit kind.
@@ -52,8 +52,8 @@ handles every other unit kind.
 | Test | Games | W-L-D | Win rate |
 | --- | ---: | --- | ---: |
 | Overall, `--seeds 20` | 160 | 153-7-0 | 95.6% |
-| Overall, `--seeds 40` | 320 | 306-14-0 | 95.6% |
-| Nature, `--seeds 10` | 80 | 74-6-0 | 92.5% |
+| Overall, `--seeds 40` | 320 | 309-11-0 | 96.6% |
+| Nature, `--seeds 10` | 80 | 75-5-0 | 93.8% |
 | Bridge, `--seeds 10` | 80 | 76-4-0 | 95.0% |
 | City, `--seeds 10` | 80 | 80-0-0 | 100% |
 | Official starter, overall `--seeds 10` | 80 | 29-51-0 | 36.3% |
@@ -69,7 +69,12 @@ stuck detection; city went to 80-0 locally. v5 fixes a ranked `hill_locked`
 loss where a lone surviving missile sat outside the objective circle it
 could not see (sensor 18 tiles vs 14 to the centre) for most of the game:
 as the last ground hull with no ground enemy inside 13 tiles it now takes
-the point. Full analysis in
+the point. v6 adds a lane-opening sidestep: tick-level replay
+analysis of the 18 Dec 2026 losses showed the second MBT shadowed behind
+the first (median 155 ticks/game on nature) — loaded, in range and aimed
+but unable to fire, frozen by stop-to-shoot which never checked the
+friendly lane. Now a shadowed MBT steps perpendicular to its firing line
+until the lane clears. Full analysis in
 [`../ANALYSIS.md`](../ANALYSIS.md), commands and iteration
 history in [`TESTING.md`](TESTING.md). Local house-bot results are not a
 ladder rating and say nothing about how the bot does against other entrants.
